@@ -19,7 +19,13 @@ python evaluate.py selected.pt data/raw stage5
 
 The evaluator checks the manifest hash against the checkpoint, uses the original patient split, and evaluates the frozen threshold. Pixel counts are pooled across each patient's slices, then each patient gets equal weight. The score is measured on the model's 256×256 grid. Contour images map predictions back to the original MRI grid. The fixed examples use three predetermined manifest positions and the failure examples show the three lowest slice Dice scores.
 
-To train again, use a fresh run directory.
+## Reproduce training in Colab
+
+Open the [reproducible Colab notebook](notebooks/Stage_4_Colab_Reproducible.ipynb) in a GPU runtime. The notebook checks out the pinned project revision and verifies the seed-43 patient manifest before running a two-batch GPU pilot and the separate 30-epoch baseline. [Open in Colab](https://colab.research.google.com/github/kaustubh-aft/mri-unet-segmentation/blob/main/notebooks/Stage_4_Colab_Reproducible.ipynb)
+
+By default, the notebook saves archives and checkpoints under `MyDrive/mri_unet_stage4/`. Rerun the training cell to resume from existing checkpoints. The full run's selected checkpoint and epoch metrics are written to `baseline_30/selected.pt` and `baseline_30/metrics.jsonl` within that folder. Set `USE_DRIVE = False` to use temporary runtime storage.
+
+To train locally with CUDA, use a fresh run directory.
 
 ```sh
 python -m mri_seg.train --device cuda --epochs 30 --batch-size 4 --run-dir baseline_30
