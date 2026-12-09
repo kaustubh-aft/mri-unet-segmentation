@@ -16,25 +16,25 @@ class Archive:
     first: int
     last: int
     file_id: int
-    md5: str
+    sha256: str
 
     @property
     def name(self) -> str:
         return f"brainTumorDataPublic_{self.first}-{self.last}.zip"
 
 
-# File IDs and checksums from the version 8 Figshare API record.
+# Figshare v8 file IDs and SHA-256 digests of the verified publisher archives.
 ARCHIVES = (
-    Archive(1, 766, 3381290, "74b949ad33f042e6e103523091cd1428"),
-    Archive(767, 1532, 3381296, "7e8a875500d2c8a346f270538e29890e"),
-    Archive(1533, 2298, 3381293, "8227bf6080cb71f15a88be8d25c79ae7"),
-    Archive(2299, 3064, 3381302, "b378a80d6174e5317d59eb28430c6652"),
+    Archive(1, 766, 3381290, "cdac0a7f4152cb34dd79b13543da96c37a6928ad8cb823e2662150b1a73ade54"),
+    Archive(767, 1532, 3381296, "d18e896d14f7af791cdd3d9b9342f9f974742a06132effde5a5219209862b4ce"),
+    Archive(1533, 2298, 3381293, "612d9f506c55c54db5f2f38b6d50741ef97a6d7c32b3e1be76e789674a97aefb"),
+    Archive(2299, 3064, 3381302, "9a673c55d139133cfbc57097bf155b5ac9f33684ee97f40bf2afba332d416a3a"),
 )
 
 
-def archive_md5(path: Path) -> str:
+def archive_sha256(path: Path) -> str:
     with path.open("rb") as stream:
-        return file_digest(stream, "md5").hexdigest()
+        return file_digest(stream, "sha256").hexdigest()
 
 
 def download(archive: Archive, destination: Path) -> None:
@@ -45,8 +45,8 @@ def download(archive: Archive, destination: Path) -> None:
     try:
         with urlopen(url, timeout=60) as source, temporary.open("wb") as target:
             copyfileobj(source, target, length=1024 * 1024)
-        if archive_md5(temporary) != archive.md5:
-            raise ValueError(f"Downloaded archive failed the publisher checksum: {archive.name}")
+        if archive_sha256(temporary) != archive.sha256:
+            raise ValueError(f"Downloaded archive failed the pinned SHA-256 checksum: {archive.name}")
         temporary.replace(destination)
     finally:
         temporary.unlink(missing_ok=True)
@@ -95,8 +95,8 @@ def main() -> None:
         for archive in ARCHIVES:
             source = archive_dir / archive.name
             if source.exists():
-                if archive_md5(source) != archive.md5:
-                    raise ValueError(f"Publisher checksum mismatch. Replace the file and retry: {source}")
+                if archive_sha256(source) != archive.sha256:
+                    raise ValueError(f"Pinned SHA-256 checksum mismatch. Replace the file and retry: {source}")
             elif args.archive_dir is not None:
                 raise FileNotFoundError(f"Missing local archive: {source}")
             else:

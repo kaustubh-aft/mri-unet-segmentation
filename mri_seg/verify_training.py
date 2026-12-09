@@ -2,6 +2,7 @@
 
 import argparse
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import torch
 from torch.utils.data import DataLoader, Subset, TensorDataset
@@ -55,6 +56,12 @@ def check_synthetic(run_dir: Path) -> None:
     assert all(moment["step"].item() == 2 for moment in final["optimizer_state"]["state"].values())
     assert not torch.equal(first["model_state"]["head.weight"], final["model_state"]["head.weight"])
     assert best["validation_loss"] == min(first["validation_loss"], final["validation_loss"])
+    with TemporaryDirectory() as directory:
+        uninterrupted = Path(directory)
+        fit(training, validation, uninterrupted, CPU, 2, settings)
+        expected = torch.load(uninterrupted / "last.pt", weights_only=True)
+        for name, weight in expected["model_state"].items():
+            torch.testing.assert_close(final["model_state"][name], weight, rtol=0, atol=0)
     print("Synthetic CPU step, best-validation checkpoint, and resumed optimizer state verified.", flush=True)
 
 

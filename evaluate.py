@@ -3,6 +3,7 @@ import json
 import sys
 from collections import defaultdict
 from hashlib import sha256
+from math import isfinite
 from pathlib import Path
 from statistics import mean
 
@@ -19,18 +20,22 @@ from mri_seg.torch_data import MRISlices
 
 checkpoint, raw, out = map(Path, sys.argv[1:])
 state = torch.load(checkpoint, map_location='cpu', weights_only=True)
-assert sha256(DEFAULT_MANIFEST.read_bytes()).hexdigest() == state['config']['manifest_sha256']
+if sha256(DEFAULT_MANIFEST.read_bytes()).hexdigest() != state['config']['manifest_sha256']:
+    raise SystemExit("Checkpoint manifest SHA-256 does not match the local manifest.")
+threshold = state['threshold']
+if type(threshold) not in (float, int) or not isfinite(threshold) or not 0 < threshold < 1:
+    raise SystemExit("Checkpoint threshold must be a finite number between 0 and 1.")
 rows = read_manifest(DEFAULT_MANIFEST)
 validate_manifest(rows, dataset_paths(raw))
 test = MRISlices(raw, rows, 'test', include_patient_id=True)
 types = {r.patient_id: r.tumor_type for r in test.rows}
-assert (len(test), len(types)) == (439, 34)
+if (len(test), len(types)) != (439, 34):
+    raise SystemExit("Expected 439 held-out slices from 34 patients.")
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
 torch.set_num_threads(2)
 model = UNet().to(device)
 model.load_state_dict(state['model_state'])
 model.eval()
-threshold = state['threshold']
 out.mkdir(parents=True, exist_ok=True)
 dice = PatientDice()
 examples = []
