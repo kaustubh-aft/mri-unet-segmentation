@@ -1,0 +1,2 @@
+-r requirements-stage1.txt
+Pillow==12.1.1
